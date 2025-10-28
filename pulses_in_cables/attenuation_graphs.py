@@ -1,5 +1,7 @@
 import pandas as pd
+import numpy as np
 import matplotlib.pyplot as plt
+from scipy.optimize import curve_fit
 
 # Create the DataFrame manually from your table
 data = {
@@ -15,15 +17,47 @@ data = {
 
 df = pd.DataFrame(data)
 
-# Plot
-plt.figure(figsize=(8,6))
-for cable, group in df.groupby('cable'):
-    plt.plot(group['resistance'], group['attenuation'], marker='o', label=f'Cable {cable}')
+# --- define the fit model (you can change to np.log(x) or np.exp(x) later) ---
+def linear(x, a, b):
+    return a * x + b
 
-plt.title('Attenuation vs Resistance for Each Cable', fontsize=18)
+# --- plot setup ---
+plt.figure(figsize=(9, 7))
+
+# --- loop through each cable group ---
+for cable, group in df.groupby('cable'):
+    x = group['resistance'].to_numpy()
+    y = group['attenuation'].to_numpy()
+
+    # Fit curve (linear model)
+    popt, pcov = curve_fit(linear, x, y)
+    a, b = popt
+
+    # Predicted (fit) values
+    y_fit = linear(x, a, b)
+    residuals = y - y_fit
+
+    # Chi-squared (assuming equal uncertainties)
+    chi2 = np.sum((residuals) ** 2)
+    chi2_reduced = chi2 / (len(x) - 2)
+
+    print(f"\nCable: {cable}")
+    print(f"  Best-fit line: y = {a:.4f}x + {b:.4f}")
+    print(f"  Chi-squared: {chi2:.4f}")
+    print(f"  Reduced chi-squared: {chi2_reduced:.4f}")
+
+    # Generate smooth curve for plot
+    x_smooth = np.linspace(min(x), max(x), 200)
+    y_smooth = linear(x_smooth, a, b)
+
+    # Plot raw data and best-fit line
+    plt.scatter(x, y, label=f'{cable} data')
+    plt.plot(x_smooth, y_smooth, label=f'{cable} fit')
+
+plt.title('Attenuation vs Resistance (with Best-Fit Lines)', fontsize=18)
 plt.xlabel('Resistance (Ω)', fontsize=16)
 plt.ylabel('Attenuation [dB]', fontsize=16)
-plt.legend(title='Cable', fontsize=14, title_fontsize=16)
+plt.legend(title='Cable', fontsize=12, title_fontsize=14)
 plt.grid(True)
 plt.tight_layout()
 plt.show()
